@@ -1,0 +1,215 @@
+.MODEL SMALL
+.STACK 100h
+
+.DATA
+; -------- PROCESS DATA --------
+process_ids DB 'P1', 0Dh,0Ah, 'P2', 0Dh,0Ah, 'P3', 0Dh,0Ah, '$'
+
+arrival  DB 0, 2, 4      ; Arrival times
+burst    DB 5, 3, 1      ; Burst times
+
+waiting  DB 3 DUP(0)
+turnaround DB 3 DUP(0)
+
+msg1 DB 0Dh,0Ah,'FCFS Scheduling Result:', 0Dh,0Ah, '$'
+msg2 DB 0Dh,0Ah,'SJF Scheduling Result:', 0Dh,0Ah, '$'
+
+msg_wait DB 'Waiting Time = $'
+msg_turn DB 'Turnaround Time = $'
+
+newline DB 0Dh,0Ah,'$'
+
+.CODE
+MAIN PROC
+    MOV AX, @DATA
+    MOV DS, AX
+
+; ================= FCFS =================
+    LEA DX, msg1
+    MOV AH, 09h
+    INT 21h
+
+    ; Calculate FCFS waiting time
+    MOV waiting[0], 0
+    MOV AL, burst[0]
+    MOV waiting[1], AL
+    MOV AL, burst[0]
+    ADD AL, burst[1]
+    MOV waiting[2], AL
+
+    ; Calculate FCFS turnaround time
+    MOV CX, 3
+    MOV SI, 0
+
+FCFS_TAT:
+    MOV AL, waiting[SI]
+    ADD AL, burst[SI]
+    MOV turnaround[SI], AL
+    INC SI
+    LOOP FCFS_TAT
+
+    ; Print FCFS results
+    MOV CX, 3
+    MOV SI, 0
+
+PRINT_FCFS:
+    ; Print Process ID (P1, P2, P3)
+    MOV DL, 'P'
+    MOV AH, 02h
+    INT 21h
+
+    MOV BX, SI          ; Move SI to BX to get low byte
+    MOV AL, BL          ; Get low byte of SI
+    ADD AL, 1           ; Process number 1,2,3
+    ADD AL, '0'         ; Convert to ASCII
+    MOV DL, AL
+    MOV AH, 02h
+    INT 21h
+
+    MOV DX, OFFSET newline
+    MOV AH, 09h
+    INT 21h
+
+    ; Print Waiting Time label
+    LEA DX, msg_wait
+    MOV AH, 09h
+    INT 21h
+
+    ; Print Waiting Time value
+    MOV AL, waiting[SI]
+    CALL PRINT_NUM
+
+    ; Print ", "
+    MOV DL, ','
+    MOV AH, 02h
+    INT 21h
+    MOV DL, ' '
+    MOV AH, 02h
+    INT 21h
+
+    ; Print Turnaround Time label
+    LEA DX, msg_turn
+    MOV AH, 09h
+    INT 21h
+
+    ; Print Turnaround Time value
+    MOV AL, turnaround[SI]
+    CALL PRINT_NUM
+
+    ; Print new line
+    LEA DX, newline
+    MOV AH, 09h
+    INT 21h
+
+    INC SI
+    LOOP PRINT_FCFS
+
+; ================= SJF =================
+    LEA DX, msg2
+    MOV AH, 09h
+    INT 21h
+
+    ; WT for shortest job (manual)
+    MOV waiting[0], 0
+    MOV AL, burst[2]
+    MOV waiting[1], AL
+    ADD AL, burst[1]
+    MOV waiting[2], AL
+
+    ; TAT = WT + BT
+    MOV CX, 3
+    MOV SI, 0
+
+SJF_TAT:
+    MOV AL, waiting[SI]
+    ADD AL, burst[SI]
+    MOV turnaround[SI], AL
+    INC SI
+    LOOP SJF_TAT
+
+    ; Print SJF results
+    MOV CX, 3
+    MOV SI, 0
+
+PRINT_SJF:
+    MOV DL, 'P'
+    MOV AH, 02h
+    INT 21h
+
+    MOV BX, SI          ; Same fix here
+    MOV AL, BL
+    ADD AL, 1
+    ADD AL, '0'
+    MOV DL, AL
+    MOV AH, 02h
+    INT 21h
+
+    MOV DX, OFFSET newline
+    MOV AH, 09h
+    INT 21h
+
+    LEA DX, msg_wait
+    MOV AH, 09h
+    INT 21h
+
+    MOV AL, waiting[SI]
+    CALL PRINT_NUM
+
+    MOV DL, ','
+    MOV AH, 02h
+    INT 21h
+    MOV DL, ' '
+    MOV AH, 02h
+    INT 21h
+
+    LEA DX, msg_turn
+    MOV AH, 09h
+    INT 21h
+
+    MOV AL, turnaround[SI]
+    CALL PRINT_NUM
+
+    LEA DX, newline
+    MOV AH, 09h
+    INT 21h
+
+    INC SI
+    LOOP PRINT_SJF
+
+; Exit program
+    MOV AH, 4Ch
+    INT 21h
+
+; ------------------
+; Print number in AL as decimal (0-255)
+
+PRINT_NUM PROC
+    PUSH AX
+    PUSH BX
+    PUSH DX
+
+    MOV BL, 10
+    XOR AH, AH        ; AX = number
+
+    DIV BL            ; AL = tens, AH = units
+
+    CMP AL, 0
+    JE PRINT_UNITS    ; skip tens if zero
+
+    ADD AL, '0'
+    MOV DL, AL
+    MOV AH, 02h
+    INT 21h
+
+PRINT_UNITS:
+    MOV AL, AH
+    ADD AL, '0'
+    MOV DL, AL
+    MOV AH, 02h
+    INT 21h
+
+    POP DX
+    POP BX
+    POP AX
+    RET
+PRINT_NUM ENDP
